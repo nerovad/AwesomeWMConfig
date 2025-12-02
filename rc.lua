@@ -1,3 +1,16 @@
+-- Tell lua-language-server we are using AwesomeWM globals
+---@diagnostic disable: undefined-global
+
+-- Or, more explicit:
+---@meta
+
+-- AwesomeWM globals:
+---@class awesome
+---@class client
+---@class screen
+---@class tag
+---@class mouse
+
 -- If LuaRocks is installed, make sure that packages installed through it are
 -- found (e.g. lgi). If LuaRocks is not installed, do nothing.
 pcall(require, "luarocks.loader")
@@ -55,19 +68,19 @@ end
 
 -- {{{ Variable definitions
 -- Themes define colours, icons, font and wallpapers.
-beautiful.init(gears.filesystem.get_themes_dir() .. "default/theme.lua")
+beautiful.init(awful.util.getdir("config") .. "/theme.lua")
 
 -- This is used later as the default terminal and editor to run.
-terminal = "alacritty"
-editor = os.getenv("EDITOR") or "editor"
-editor_cmd = terminal .. " -e " .. editor
+local terminal = "terminator"
+local editor = "nvim"
+local editor_cmd = terminal .. " -e " .. editor
 
 -- Default modkey.
 -- Usually, Mod4 is the key with a logo between Control and Alt.
 -- If you do not like this or do not have such a key,
 -- I suggest you to remap Mod4 to another key using xmodmap or other tools.
 -- However, you can use another modifier like Mod1, but it may interact with others.
-modkey = "Mod4"
+local modkey = "Mod4"
 
 -- Table of layouts to cover with awful.layout.inc, order matters.
 awful.layout.layouts = {
@@ -89,10 +102,11 @@ awful.layout.layouts = {
 	-- awful.layout.suit.corner.se,
 }
 -- }}}
+awful.spawn.with_shell("xmodmap ~/.Xmodmap")
 
 -- {{{ Menu
 -- Create a launcher widget and a main menu
-myawesomemenu = {
+local myawesomemenu = {
 	{
 		"hotkeys",
 		function()
@@ -128,7 +142,21 @@ else
 	})
 end
 
-mylauncher = awful.widget.launcher({ image = beautiful.awesome_icon, menu = mymainmenu })
+mylauncher = wibox.widget({
+	{
+		markup = "≡",
+		widget = wibox.widget.textbox,
+		align = "center",
+		valign = "center",
+	},
+	left = 10,
+	right = 10,
+	widget = wibox.container.margin,
+})
+
+mylauncher:buttons(gears.table.join(awful.button({}, 1, function()
+	mymainmenu:toggle()
+end)))
 
 -- Menubar configuration
 menubar.utils.terminal = terminal -- Set the terminal for applications that require it
@@ -185,10 +213,8 @@ local tasklist_buttons = gears.table.join(
 )
 
 local function set_wallpaper(s)
-	-- Wallpaper
 	if beautiful.wallpaper then
 		local wallpaper = beautiful.wallpaper
-		-- If wallpaper is a function, call it with the screen
 		if type(wallpaper) == "function" then
 			wallpaper = wallpaper(s)
 		end
@@ -196,20 +222,21 @@ local function set_wallpaper(s)
 	end
 end
 
--- Re-set wallpaper when a screen's geometry changes (e.g. different resolution)
+-- Re-set wallpaper when a screen's geometry changes (e.g. resolution change)
 screen.connect_signal("property::geometry", set_wallpaper)
 
+-- Create tags, bars, etc. for each screen
 awful.screen.connect_for_each_screen(function(s)
 	-- Wallpaper
 	set_wallpaper(s)
 
 	-- Each screen has its own tag table.
-	awful.tag({ "1", "2", "3", "4", "5", "6", "7", "8", "9" }, s, awful.layout.layouts[1])
+	awful.tag({ "01", "02", "03", "04", "05", "06", "07", "08", "09" }, s, awful.layout.layouts[1])
 
 	-- Create a promptbox for each screen
 	s.mypromptbox = awful.widget.prompt()
-	-- Create an imagebox widget which will contain an icon indicating which layout we're using.
-	-- We need one layoutbox per screen.
+
+	-- Layoutbox
 	s.mylayoutbox = awful.widget.layoutbox(s)
 	s.mylayoutbox:buttons(gears.table.join(
 		awful.button({}, 1, function()
@@ -225,24 +252,52 @@ awful.screen.connect_for_each_screen(function(s)
 			awful.layout.inc(-1)
 		end)
 	))
-	-- Create a taglist widget
+
+	-- Taglist
 	s.mytaglist = awful.widget.taglist({
 		screen = s,
 		filter = awful.widget.taglist.filter.all,
 		buttons = taglist_buttons,
+
+		layout = {
+			spacing = 8,
+			layout = wibox.layout.fixed.horizontal,
+		},
+
+		widget_template = {
+			{
+				{
+					id = "text_role",
+					widget = wibox.widget.textbox,
+					align = "center",
+					valign = "center",
+				},
+				left = 10,
+				right = 10,
+				top = 4,
+				bottom = 4,
+				widget = wibox.container.margin,
+			},
+			id = "background_role",
+			widget = wibox.container.background,
+
+			-- soft, square-ish
+			shape = function(cr, w, h)
+				gears.shape.rounded_rect(cr, w, h, 3)
+			end,
+		},
 	})
 
-	-- Create a tasklist widget
+	-- Tasklist
 	s.mytasklist = awful.widget.tasklist({
 		screen = s,
 		filter = awful.widget.tasklist.filter.currenttags,
 		buttons = tasklist_buttons,
 	})
 
-	-- Create the wibox
+	-- Wibar
 	s.mywibox = awful.wibar({ position = "top", screen = s })
 
-	-- Add widgets to the wibox
 	s.mywibox:setup({
 		layout = wibox.layout.align.horizontal,
 		{ -- Left widgets
@@ -261,6 +316,7 @@ awful.screen.connect_for_each_screen(function(s)
 		},
 	})
 end)
+
 -- }}}
 
 -- {{{ Mouse bindings
@@ -488,6 +544,7 @@ awful.rules.rules = {
 			buttons = clientbuttons,
 			screen = awful.screen.preferred,
 			placement = awful.placement.no_overlap + awful.placement.no_offscreen,
+			size_hints_honor = false,
 		},
 	},
 
@@ -523,11 +580,11 @@ awful.rules.rules = {
 				"pop-up", -- e.g. Google Chrome's (detached) Developer Tools.
 			},
 		},
-		properties = { floating = true },
+		properties = { floating = true, titlebars_enabled = true },
 	},
 
-	-- Add titlebars to normal clients and dialogs
-	{ rule_any = { type = { "normal", "dialog" } }, properties = { titlebars_enabled = true } },
+	-- No titlebars by default
+	{ rule_any = { type = { "normal", "dialog" } }, properties = { titlebars_enabled = false } },
 
 	-- Set Firefox to always map on the tag named "2" on screen 1.
 	-- { rule = { class = "Firefox" },
@@ -666,19 +723,9 @@ awesome.connect_signal("startup", function()
 			)
 		end
 
-		-- Right monitor (Alacritty + tmux): tags 6 & 7
-		if right.tags[6] then
-			awful.spawn("alacritty -e tmux attach -t left6", { tag = right.tags[6] })
-		end
-		if right.tags[7] then
-			awful.spawn("alacritty -e tmux attach -t left7", { tag = right.tags[7] })
-		end
-
 		-- (Optional) land on your preferred tags after launch:
 		-- left.tags[1]:view_only()
 		-- right.tags[6]:view_only()
-		-- Keyboard: CapsLock -> Escape
-		awful.spawn.with_shell("setxkbmap -option caps:escape")
 	end)
 end)
 -- ============================================================================
